@@ -8,6 +8,7 @@ import gleam/string
 import simplifile
 
 // Advent of Code 2026 - Day 1: Dusty Shed
+// Run with: gleam run -m day_one
 // Part 1: multiply the three most common IDs.
 // Part 2: multiply the three least common IDs.
 

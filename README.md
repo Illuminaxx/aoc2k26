@@ -19,6 +19,7 @@ Further documentation can be found at <https://aoc2026.hexdocs.pm/>.
 ## Development
 
 ```sh
-gleam run   # Run the project
+gleam run -m day_one   # Run day 1
+gleam run -m day_two   # Run day 2
 gleam test  # Run the tests
 ```
