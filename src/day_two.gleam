@@ -1,26 +1,29 @@
+import advent.{Day}
 import gleam/dict.{type Dict}
-import gleam/int
-import gleam/io
 import gleam/list
+import gleam/option.{None, Some}
 import gleam/result
 import gleam/string
-import simplifile
 
 // Advent of Code 2026 - Day 2: Fulminating Farmland
 // Waypoints repeat as "roygbv". The robot starts on red and, for each
 // instruction, travels to the very next waypoint of that color.
 // Part 1: total distance of the program as given.
 // Part 2: rearrange the program so every move is as long as possible.
-// Run with: gleam run -m day_two
 
 const colors = "roygbv"
 
-pub fn main() {
-  let assert Ok(contents) = simplifile.read("inputdaytwo.txt")
-
-  io.println(int.to_string(total_distance(contents)))
-  io.println(int.to_string(max_distance(contents)))
-}
+pub const day =
+  Day(
+    day: 2,
+    parse: string.trim,
+    part_a: total_distance,
+    expected_a: Some(3568),
+    wrong_answers_a: [3562],
+    part_b: max_distance,
+    expected_b: None,
+    wrong_answers_b: [],
+  )
 
 /// Distance of the best rearrangement of `program`: at each step the robot
 /// takes the longest move still available. Each color gives a different

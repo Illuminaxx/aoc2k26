@@ -19,7 +19,8 @@ Further documentation can be found at <https://aoc2026.hexdocs.pm/>.
 ## Development
 
 ```sh
-gleam run -m day_one   # Run day 1
-gleam run -m day_two   # Run day 2
+gleam run   # Run all days with the advent runner
 gleam test  # Run the tests
 ```
+
+Inputs go in `inputs/2026/<DD>.txt` (e.g. `inputs/2026/02.txt`) and are git-ignored.

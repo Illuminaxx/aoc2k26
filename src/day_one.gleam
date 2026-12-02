@@ -1,24 +1,26 @@
+import advent.{Day}
 import gleam/dict
 import gleam/int
-import gleam/io
 import gleam/list
 import gleam/option.{None, Some}
 import gleam/order
 import gleam/string
-import simplifile
 
 // Advent of Code 2026 - Day 1: Dusty Shed
-// Run with: gleam run -m day_one
 // Part 1: multiply the three most common IDs.
 // Part 2: multiply the three least common IDs.
 
-pub fn main() {
-  let assert Ok(contents) = simplifile.read("inputdayone.txt")
-  let counts = id_counts(contents)
-
-  io.println(int.to_string(part_one(counts)))
-  io.println(int.to_string(part_two(counts)))
-}
+pub const day =
+  Day(
+    day: 1,
+    parse: id_counts,
+    part_a: part_one,
+    expected_a: None,
+    wrong_answers_a: [],
+    part_b: part_two,
+    expected_b: None,
+    wrong_answers_b: [],
+  )
 
 pub fn part_one(counts: List(#(Int, Int))) -> Int {
   product_of_first_three(counts, fn(a, b) { int.compare(b.1, a.1) })

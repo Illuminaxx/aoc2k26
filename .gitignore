@@ -2,4 +2,4 @@ build/
 *.beam
 *.ez
 erl_crash.dump
-inputdayone.txt
+inputs/
