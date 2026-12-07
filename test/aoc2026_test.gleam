@@ -1,4 +1,7 @@
+import day_five
 import day_four
+import day_seven
+import day_six
 import day_three
 import day_two
 import gleam/list
@@ -84,4 +87,51 @@ pub fn day_four_part_two_example_test() {
       "rro??\n?g\n?g???\n??r?????\n??g?\n??\nyy?v?o\n???v\nb?g??\n?y??v?or\n????r?o\n??\n?????\n?r??v?r",
     )
   assert day_four.part_two(barcode) == 16
+}
+
+pub fn day_five_example_test() {
+  let buttons = day_five.parse_buttons("[9] [*9] [/2] [1->9] [oct] [bksp]")
+  assert day_five.sum_reachable(buttons) == 4268
+}
+
+pub fn day_five_part_two_example_test() {
+  let buttons = day_five.parse_buttons("[9] [*9] [/2] [1->9] [oct] [bksp]")
+  assert day_five.part_two(buttons) == 35_332_647
+}
+
+pub fn day_six_example_test() {
+  let lights =
+    day_six.parse_wires("7-8\n6-9,8\n1-4,6\n5-7,6,2\n9-2,4\n3-1\n8-3")
+  assert day_six.middle_light(lights) == 6
+}
+
+pub fn day_six_part_two_example_test() {
+  let lights =
+    day_six.parse_wires("7-8\n6-9,8\n1-4,6\n5-7,6,2\n9-2,4\n3-1\n8-3")
+  assert day_six.locate(
+      lights,
+      [#(1, #(11, 20)), #(2, #(10, 22)), #(3, #(12, 20))],
+      7,
+    )
+    == #(12, 22)
+}
+
+pub fn day_seven_example_test() {
+  let instructions =
+    day_seven.parse_instructions(
+      "A is at 10606,13707\nB is +17,-161 from A\nC is -91,+60 from D\nE is at 10379,13888\nG is +0,-0 from H\nSHOVEL is between F and C\nF is at 9960,13817\nD is between E and B",
+    )
+  assert day_seven.locate(instructions, "B") == #(10_623, 13_546)
+  assert day_seven.locate(instructions, "D") == #(10_501, 13_717)
+  assert day_seven.shovel_location(instructions) == "10185,13797"
+}
+
+pub fn day_seven_backwards_test() {
+  // C is never described directly; it follows from A and the midpoint B.
+  let instructions =
+    day_seven.parse_instructions(
+      "A is at 0,0\nB is between A and C\nB is +5,-3 from A\nD is -1,+1 from C",
+    )
+  assert day_seven.locate(instructions, "C") == #(10, -6)
+  assert day_seven.locate(instructions, "D") == #(9, -5)
 }
