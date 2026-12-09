@@ -73,23 +73,35 @@ fn spread(
   case frontier {
     [] -> seen
     _ -> {
-      let #(next, seen) =
-        list.fold(frontier, #([], seen), fn(acc, light) {
-          let neighbours = dict.get(graph, light) |> result.unwrap([])
-          list.fold(neighbours, acc, fn(acc, neighbour) {
-            let #(next, seen) = acc
-            case dict.has_key(seen, neighbour) {
-              True -> acc
-              False -> #(
-                [neighbour, ..next],
-                dict.insert(seen, neighbour, depth + 1),
-              )
-            }
-          })
-        })
+      let next = new_neighbours(graph, frontier, seen)
+      let seen = mark_seen(seen, next, depth + 1)
       spread(graph, next, seen, depth + 1)
     }
   }
+}
+
+/// Lights next to the frontier that we haven't reached yet.
+fn new_neighbours(
+  graph: Graph,
+  frontier: List(Int),
+  seen: Dict(Int, Int),
+) -> List(Int) {
+  frontier
+  |> list.flat_map(neighbours(graph, _))
+  |> list.unique
+  |> list.filter(fn(light) { !dict.has_key(seen, light) })
+}
+
+fn neighbours(graph: Graph, light: Int) -> List(Int) {
+  dict.get(graph, light) |> result.unwrap([])
+}
+
+fn mark_seen(
+  seen: Dict(Int, Int),
+  lights: List(Int),
+  depth: Int,
+) -> Dict(Int, Int) {
+  list.fold(lights, seen, fn(seen, light) { dict.insert(seen, light, depth) })
 }
 
 /// The four corners are the only lights with just two wires.
@@ -104,34 +116,40 @@ fn corners(graph: Graph) -> List(Int) {
 pub fn middle_light(graph: Graph) -> Int {
   let corner_distances = corners(graph) |> list.map(distances(graph, _))
 
-  let assert Ok(#(middle, _)) =
+  let lights_with_farthest =
     graph
     |> dict.keys
-    |> list.map(fn(light) {
-      let farthest =
-        corner_distances
-        |> list.map(fn(from_corner) {
-          let assert Ok(d) = dict.get(from_corner, light)
-          d
-        })
-        |> list.fold(0, int.max)
-      #(light, farthest)
-    })
-    |> list.reduce(fn(best, candidate) {
-      case candidate.1 < best.1 {
-        True -> candidate
-        False -> best
-      }
-    })
+    |> list.map(fn(light) { #(light, farthest_corner(corner_distances, light)) })
+
+  let assert Ok(#(middle, _)) = list.reduce(lights_with_farthest, keep_closest)
   middle
+}
+
+/// Distance from `light` to the corner that is the farthest from it.
+fn farthest_corner(corner_distances: List(Dict(Int, Int)), light: Int) -> Int {
+  corner_distances
+  |> list.map(fn(from_corner) { distance_to(from_corner, light) })
+  |> list.fold(0, int.max)
+}
+
+fn distance_to(distances: Dict(Int, Int), light: Int) -> Int {
+  let assert Ok(distance) = dict.get(distances, light)
+  distance
+}
+
+/// Between two `#(light, farthest)` pairs, keep the one with the smaller distance.
+fn keep_closest(best: #(Int, Int), candidate: #(Int, Int)) -> #(Int, Int) {
+  case candidate.1 < best.1 {
+    True -> candidate
+    False -> best
+  }
 }
 
 type Point =
   #(Int, Int)
 
-/// Lay the whole grid out on a plane. Corner A is the origin and corner B is
-/// the corner next to it, so a light's distances from the two corners give
-/// its coordinates (up to flipping and rotating the entire grid).
+/// Lay the grid out on a plane from the distances to two corners.
+/// The result may be flipped or rotated.
 fn layout(graph: Graph) -> Dict(Int, Point) {
   let side = square_side(dict.size(graph))
   let assert [a, ..others] = corners(graph)
@@ -152,42 +170,82 @@ fn square_side(lights: Int) -> Int {
 }
 
 /// The eight ways of flipping and rotating a grid.
-fn orientations() -> List(fn(Point) -> Point) {
-  [
-    fn(p: Point) { #(p.0, p.1) },
-    fn(p: Point) { #(-p.0, p.1) },
-    fn(p: Point) { #(p.0, -p.1) },
-    fn(p: Point) { #(-p.0, -p.1) },
-    fn(p: Point) { #(p.1, p.0) },
-    fn(p: Point) { #(-p.1, p.0) },
-    fn(p: Point) { #(p.1, -p.0) },
-    fn(p: Point) { #(-p.1, -p.0) },
-  ]
+type Orientation {
+  Same
+  MirrorX
+  MirrorY
+  MirrorBoth
+  Swap
+  SwapMirrorX
+  SwapMirrorY
+  SwapMirrorBoth
 }
 
-/// Orient the grid so lights 1, 2 and 3 land on the given points, then
-/// report where `light` ends up.
+const all_orientations = [
+  Same,
+  MirrorX,
+  MirrorY,
+  MirrorBoth,
+  Swap,
+  SwapMirrorX,
+  SwapMirrorY,
+  SwapMirrorBoth,
+]
+
+fn orient(point: Point, orientation: Orientation) -> Point {
+  let #(x, y) = point
+  case orientation {
+    Same -> #(x, y)
+    MirrorX -> #(-x, y)
+    MirrorY -> #(x, -y)
+    MirrorBoth -> #(-x, -y)
+    Swap -> #(y, x)
+    SwapMirrorX -> #(-y, x)
+    SwapMirrorY -> #(y, -x)
+    SwapMirrorBoth -> #(-y, -x)
+  }
+}
+
+/// Orient the grid on lights 1, 2 and 3, then report where `light` ends up.
 pub fn locate(graph: Graph, pinned: List(#(Int, Point)), light: Int) -> Point {
   let grid = layout(graph)
-  let at = fn(id) {
-    let assert Ok(point) = dict.get(grid, id)
-    point
-  }
+  let assert Ok(#(orientation, shift)) =
+    list.find_map(all_orientations, try_orientation(grid, pinned, _))
+  place(grid, light, orientation, shift)
+}
+
+fn point_of(grid: Dict(Int, Point), light: Int) -> Point {
+  let assert Ok(point) = dict.get(grid, light)
+  point
+}
+
+/// Where `light` ends up once the grid is oriented, then moved by `shift`.
+fn place(
+  grid: Dict(Int, Point),
+  light: Int,
+  orientation: Orientation,
+  shift: Point,
+) -> Point {
+  let #(x, y) = orient(point_of(grid, light), orientation)
+  #(x + shift.0, y + shift.1)
+}
+
+/// If this orientation can put every pinned light on its point,
+/// return it with the shift to apply afterwards.
+fn try_orientation(
+  grid: Dict(Int, Point),
+  pinned: List(#(Int, Point)),
+  orientation: Orientation,
+) -> Result(#(Orientation, Point), Nil) {
   let assert [#(first, target), ..rest] = pinned
-  let assert Ok(place) =
-    list.find_map(orientations(), fn(orient) {
-      let #(ox, oy) = orient(at(first))
-      let shift = #(target.0 - ox, target.1 - oy)
-      let place = fn(id) {
-        let #(x, y) = orient(at(id))
-        #(x + shift.0, y + shift.1)
-      }
-      case list.all(rest, fn(pin) { place(pin.0) == pin.1 }) {
-        True -> Ok(place)
-        False -> Error(Nil)
-      }
-    })
-  place(light)
+  let #(x, y) = orient(point_of(grid, first), orientation)
+  let shift = #(target.0 - x, target.1 - y)
+  let all_fit =
+    list.all(rest, fn(pin) { place(grid, pin.0, orientation, shift) == pin.1 })
+  case all_fit {
+    True -> Ok(#(orientation, shift))
+    False -> Error(Nil)
+  }
 }
 
 pub fn part_two(graph: Graph) -> String {

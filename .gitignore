@@ -3,3 +3,4 @@ build/
 *.ez
 erl_crash.dump
 inputs/
+CLAUDE.local.md

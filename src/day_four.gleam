@@ -1,13 +1,12 @@
 import advent.{Day}
-import gleam/dict
+import gleam/dict.{type Dict}
 import gleam/int
 import gleam/list
 import gleam/option.{None}
 import gleam/string
 
 // Advent of Code 2026 - Day 4: Barcode Repair
-// A barcode printer repeats its instructions until the barcode is long enough.
-// `?` marks an unreadable color, which may be printed as anything.
+// The barcode repeats the instructions; `?` can be any color.
 // Part 1: total of the fewest instructions needed for each barcode.
 // Part 2: the newlines were noise; it is one giant barcode.
 
@@ -39,8 +38,7 @@ pub fn total_instructions(barcodes: List(List(String))) -> Int {
   barcodes |> list.map(min_instructions) |> int.sum
 }
 
-/// The shortest repeating pattern that matches every known color. Positions
-/// that are a multiple of the period apart must agree, ignoring `?`.
+/// Shortest repeating pattern that matches the known colors (ignoring `?`).
 pub fn min_instructions(barcode: List(String)) -> Int {
   let length = int.max(list.length(barcode), 1)
   find_period(barcode, 1, length)
@@ -53,25 +51,33 @@ fn find_period(barcode: List(String), period: Int, length: Int) -> Int {
   }
 }
 
+/// Does the barcode repeat every `period` colors?
 fn fits(barcode: List(String), period: Int) -> Bool {
-  barcode
-  |> list.index_fold(Ok(dict.new()), fn(seen, color, index) {
-    case seen, color {
-      Error(Nil), _ -> seen
-      _, "?" -> seen
-      Ok(seen), _ ->
-        case dict.get(seen, index % period) {
-          Ok(known) if known != color -> Error(Nil)
-          _ -> Ok(dict.insert(seen, index % period, color))
-        }
-    }
-  })
-  |> result_is_ok
+  matches_pattern(barcode, 0, period, dict.new())
 }
 
-fn result_is_ok(result: Result(a, b)) -> Bool {
-  case result {
-    Ok(_) -> True
-    Error(_) -> False
+/// `seen` remembers which color belongs to each place in the pattern.
+fn matches_pattern(
+  barcode: List(String),
+  index: Int,
+  period: Int,
+  seen: Dict(Int, String),
+) -> Bool {
+  case barcode {
+    [] -> True
+    ["?", ..rest] -> matches_pattern(rest, index + 1, period, seen)
+    [color, ..rest] -> {
+      let place = index % period
+      case dict.get(seen, place) {
+        Ok(known) if known != color -> False
+        _ ->
+          matches_pattern(
+            rest,
+            index + 1,
+            period,
+            dict.insert(seen, place, color),
+          )
+      }
+    }
   }
 }

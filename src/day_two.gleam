@@ -6,8 +6,7 @@ import gleam/result
 import gleam/string
 
 // Advent of Code 2026 - Day 2: Fulminating Farmland
-// Waypoints repeat as "roygbv". The robot starts on red and, for each
-// instruction, travels to the very next waypoint of that color.
+// Waypoints repeat as "roygbv"; the robot goes to the next waypoint of each color.
 // Part 1: total distance of the program as given.
 // Part 2: rearrange the program so every move is as long as possible.
 
@@ -25,27 +24,33 @@ pub const day =
     wrong_answers_b: [],
   )
 
-/// Distance of the best rearrangement of `program`: at each step the robot
-/// takes the longest move still available. Each color gives a different
-/// distance from a given position, so there are never ties.
+/// Distance of the best rearrangement: always take the longest move left.
+/// Each color gives a different distance, so there are no ties.
 pub fn max_distance(program: String) -> Int {
+  let counts = count_colors(program)
+  greedy(counts, 0, 0)
+}
+
+/// How many times each color (as an index) appears in the program.
+fn count_colors(program: String) -> Dict(Int, Int) {
   program
   |> string.trim
   |> string.to_graphemes
-  |> list.fold(dict.new(), fn(counts, color) {
-    let index = color_index(color)
-    dict.insert(counts, index, remaining(counts, index) + 1)
-  })
-  |> greedy(0, 0)
+  |> list.map(color_index)
+  |> list.fold(dict.new(), add_color)
+}
+
+fn add_color(counts: Dict(Int, Int), index: Int) -> Dict(Int, Int) {
+  dict.insert(counts, index, remaining(counts, index) + 1)
 }
 
 fn greedy(counts: Dict(Int, Int), position: Int, total: Int) -> Int {
   case best_move(counts, position, 6) {
     Error(Nil) -> total
-    Ok(d) -> {
-      let target = { position + d } % 6
+    Ok(move) -> {
+      let target = { position + move } % 6
       let counts = dict.insert(counts, target, remaining(counts, target) - 1)
-      greedy(counts, target, total + d)
+      greedy(counts, target, total + move)
     }
   }
 }
@@ -54,14 +59,14 @@ fn greedy(counts: Dict(Int, Int), position: Int, total: Int) -> Int {
 fn best_move(
   counts: Dict(Int, Int),
   position: Int,
-  d: Int,
+  move: Int,
 ) -> Result(Int, Nil) {
-  case d {
+  case move {
     0 -> Error(Nil)
     _ ->
-      case remaining(counts, { position + d } % 6) > 0 {
-        True -> Ok(d)
-        False -> best_move(counts, position, d - 1)
+      case remaining(counts, { position + move } % 6) > 0 {
+        True -> Ok(move)
+        False -> best_move(counts, position, move - 1)
       }
   }
 }
@@ -72,19 +77,23 @@ fn remaining(counts: Dict(Int, Int), index: Int) -> Int {
 
 /// Total distance travelled by the robot when following `program`.
 pub fn total_distance(program: String) -> Int {
-  program
-  |> string.trim
-  |> string.to_graphemes
-  |> list.fold(#(0, 0), fn(state, color) {
-    let #(position, total) = state
-    let target = color_index(color)
-    #(target, total + distance(position, target))
-  })
-  |> fn(state) { state.1 }
+  let targets =
+    program
+    |> string.trim
+    |> string.to_graphemes
+    |> list.map(color_index)
+  add_distances(targets, 0, 0)
 }
 
-/// Distance from one position in the cycle to the next waypoint at `to`.
-/// Staying on the same color means a full lap of 6.
+fn add_distances(targets: List(Int), position: Int, total: Int) -> Int {
+  case targets {
+    [] -> total
+    [target, ..rest] ->
+      add_distances(rest, target, total + distance(position, target))
+  }
+}
+
+/// Distance to the next waypoint at `to`; the same color is a full lap of 6.
 fn distance(from: Int, to: Int) -> Int {
   case { to - from } % 6 {
     0 -> 6

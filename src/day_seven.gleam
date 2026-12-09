@@ -8,10 +8,8 @@ import gleam/string
 import point
 
 // Advent of Code 2026 - Day 7: Lava Flows
-// Locations are described absolutely, relative to another location, or as the
-// midpoint of two others. Every instruction is a linear equation, and some
-// locations can only be found by working backwards (a midpoint and one end
-// give the other end), so the whole lot is solved as a system of equations.
+// Every instruction is a linear equation, so everything is solved as a system
+// of equations.
 // Part 1: the coordinates of the SHOVEL.
 // Part 2: the coordinates of the location named X.
 
@@ -116,8 +114,7 @@ fn div(a: Rat, b: Rat) -> Rat {
 
 // ---- Linear system ---------------------------------------------------------
 
-/// `coefficients · locations = x, y`: the x and y coordinates share the same
-/// coefficients, so each equation carries both right-hand sides.
+/// Coefficients per location, with the x and y results.
 type Equation {
   Equation(coefficients: Dict(String, Rat), x: Rat, y: Rat)
 }
@@ -142,14 +139,17 @@ fn put(coefficients: Dict(String, Rat), name: String, value: Rat) {
   }
 }
 
+fn empty_equation(x: Int, y: Int) -> Equation {
+  Equation(dict.new(), rat(x, 1), rat(y, 1))
+}
+
 fn equation(instruction: #(String, Instruction)) -> Equation {
-  let empty = fn(x, y) { Equation(dict.new(), rat(x, 1), rat(y, 1)) }
   case instruction {
-    #(name, At(#(x, y))) -> empty(x, y) |> term(name, 1)
+    #(name, At(#(x, y))) -> empty_equation(x, y) |> term(name, 1)
     #(name, Offset(from, #(x, y))) ->
-      empty(x, y) |> term(name, 1) |> term(from, -1)
+      empty_equation(x, y) |> term(name, 1) |> term(from, -1)
     #(name, Between(a, b)) ->
-      empty(0, 0) |> term(name, 2) |> term(a, -1) |> term(b, -1)
+      empty_equation(0, 0) |> term(name, 2) |> term(a, -1) |> term(b, -1)
   }
 }
 
@@ -167,42 +167,51 @@ fn subtract_scaled(target: Equation, factor: Rat, other: Equation) -> Equation {
   )
 }
 
-/// Rows in reduced form: each is keyed by its pivot location, whose
-/// coefficient is 1 and which appears in no other row.
+/// Solved equations, each stored under the location it solves.
 type Solved =
   Dict(String, Equation)
 
 fn absorb(solved: Solved, new: Equation) -> Solved {
-  // Replace every already-solved location by what it is known to equal.
-  let reduced =
-    dict.fold(new.coefficients, new, fn(row, name, _) {
-      case dict.get(solved, name), dict.get(row.coefficients, name) {
-        Ok(pivot_row), Ok(factor) -> subtract_scaled(row, factor, pivot_row)
-        _, _ -> row
-      }
-    })
+  let reduced = replace_solved(solved, new)
   case dict.keys(reduced.coefficients) {
-    // Nothing new: a repeat of something already known.
+    // Nothing new: already known.
     [] -> solved
-    [pivot, ..] -> {
-      let assert Ok(factor) = dict.get(reduced.coefficients, pivot)
-      let normalised =
-        Equation(
-          dict.map_values(reduced.coefficients, fn(_, value) {
-            div(value, factor)
-          }),
-          div(reduced.x, factor),
-          div(reduced.y, factor),
-        )
-      solved
-      |> dict.map_values(fn(_, row) {
-        case dict.get(row.coefficients, pivot) {
-          Ok(f) -> subtract_scaled(row, f, normalised)
-          Error(Nil) -> row
-        }
-      })
-      |> dict.insert(pivot, normalised)
+    [pivot, ..] -> add_row(solved, reduced, pivot)
+  }
+}
+
+/// Replace the already-solved locations in `row` by their value.
+fn replace_solved(solved: Solved, row: Equation) -> Equation {
+  dict.fold(row.coefficients, row, fn(row, name, _) {
+    case dict.get(solved, name), dict.get(row.coefficients, name) {
+      Ok(solved_row), Ok(factor) -> subtract_scaled(row, factor, solved_row)
+      _, _ -> row
     }
+  })
+}
+
+/// Store `reduced` under `pivot` and remove `pivot` from the other rows.
+fn add_row(solved: Solved, reduced: Equation, pivot: String) -> Solved {
+  let normalised = normalise(reduced, pivot)
+  solved
+  |> dict.map_values(fn(_, row) { clear_pivot(row, pivot, normalised) })
+  |> dict.insert(pivot, normalised)
+}
+
+/// Divide the row so that the coefficient of `pivot` becomes 1.
+fn normalise(row: Equation, pivot: String) -> Equation {
+  let assert Ok(factor) = dict.get(row.coefficients, pivot)
+  Equation(
+    dict.map_values(row.coefficients, fn(_, value) { div(value, factor) }),
+    div(row.x, factor),
+    div(row.y, factor),
+  )
+}
+
+fn clear_pivot(row: Equation, pivot: String, normalised: Equation) -> Equation {
+  case dict.get(row.coefficients, pivot) {
+    Ok(factor) -> subtract_scaled(row, factor, normalised)
+    Error(Nil) -> row
   }
 }
 

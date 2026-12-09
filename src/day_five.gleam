@@ -96,12 +96,18 @@ fn explore(
     0 -> seen
     _ -> {
       let next =
-        set.to_list(frontier)
-        |> list.flat_map(fn(value) { list.map(buttons, press(value, _)) })
+        frontier
+        |> set.to_list
+        |> list.flat_map(press_all(buttons, _))
         |> set.from_list
       explore(buttons, presses - 1, set.union(seen, next), next)
     }
   }
+}
+
+/// The result of pressing every button once on `value`.
+fn press_all(buttons: List(Button), value: Int) -> List(Int) {
+  list.map(buttons, press(value, _))
 }
 
 pub fn sum_reachable(buttons: List(Button)) -> Int {
@@ -130,18 +136,23 @@ fn explore_all(
   case frontier {
     [] -> seen
     [value, ..rest] -> {
-      let new =
-        buttons
-        |> list.map(press_limited(value, _))
-        |> list.unique
-        |> list.filter(fn(next) { !set.contains(seen, next) })
-      explore_all(
-        buttons,
-        set.union(seen, set.from_list(new)),
-        list.append(new, rest),
-      )
+      let new_values = new_values_from(buttons, value, seen)
+      let seen = set.union(seen, set.from_list(new_values))
+      explore_all(buttons, seen, list.append(new_values, rest))
     }
   }
+}
+
+/// Numbers reachable by one press on `value` that we haven't seen yet.
+fn new_values_from(
+  buttons: List(Button),
+  value: Int,
+  seen: Set(Int),
+) -> List(Int) {
+  buttons
+  |> list.map(press_limited(value, _))
+  |> list.unique
+  |> list.filter(fn(next) { !set.contains(seen, next) })
 }
 
 pub fn part_two(buttons: List(Button)) -> Int {

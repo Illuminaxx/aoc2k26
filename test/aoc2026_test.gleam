@@ -1,5 +1,7 @@
+import day_eight
 import day_five
 import day_four
+import day_nine
 import day_seven
 import day_six
 import day_three
@@ -134,4 +136,46 @@ pub fn day_seven_backwards_test() {
     )
   assert day_seven.locate(instructions, "C") == #(10, -6)
   assert day_seven.locate(instructions, "D") == #(9, -5)
+}
+
+pub fn day_eight_example_test() {
+  let setup = day_eight.Setup(seed: "abcde", start: 60, length: 8)
+  assert day_eight.password(setup) == "dceacbed"
+}
+
+pub fn day_eight_part_two_example_test() {
+  let setup = day_eight.Setup(seed: "abcde", start: 60, length: 8)
+  assert day_eight.password_far(setup, 100_000_000_000_000) == "edebcaac"
+}
+
+// The fast method must agree with the brute-force one when both can run.
+pub fn day_eight_methods_agree_test() {
+  let setup = day_eight.Setup(seed: "wjckrnfd", start: 1676, length: 16)
+  assert day_eight.password_far(setup, 0) == day_eight.password(setup)
+}
+
+fn print_time(board: String) -> Int {
+  board |> day_nine.parse_board |> day_nine.total_print_time
+}
+
+pub fn day_nine_examples_test() {
+  assert print_time("...#..\n......\nF...F.\nL..7..\n......\n...#..") == 290_521
+  assert print_time("F-7\n|#|\nL-J") == 50_104
+  assert print_time(
+      "..........\n.|.F..|...\n..|....-..\n...L.F-..J\nL...#...-.\n.....-...|\n..7#L..|..\n|.........\n..||..-.-.\n..........",
+    )
+    == 1_853_455
+}
+
+fn repaired_print_time(board: String) -> Int {
+  board |> day_nine.parse_board |> day_nine.total_repaired_print_time
+}
+
+pub fn day_nine_part_two_examples_test() {
+  assert repaired_print_time("...#..\n......\nF...F.\nL..7..\n......\n...#..")
+    == 662_985
+  assert repaired_print_time(
+      "..........\n.|.F..|...\n..|....-..\n...L.F-..J\nL...#...-.\n.....-...|\n..7#L..|..\n|.........\n..||..-.-.\n..........",
+    )
+    == 2_663_193
 }

@@ -1,9 +1,10 @@
 import advent.{Day}
-import gleam/dict
+import gleam/dict.{type Dict}
 import gleam/int
 import gleam/list
-import gleam/option.{None, Some}
+import gleam/option.{None}
 import gleam/order
+import gleam/result
 import gleam/string
 
 // Advent of Code 2026 - Day 1: Dusty Shed
@@ -23,35 +24,52 @@ pub const day =
   )
 
 pub fn part_one(counts: List(#(Int, Int))) -> Int {
-  product_of_first_three(counts, fn(a, b) { int.compare(b.1, a.1) })
+  product_of_first_three(counts, most_common_first)
 }
 
 pub fn part_two(counts: List(#(Int, Int))) -> Int {
-  product_of_first_three(counts, fn(a, b) { int.compare(a.1, b.1) })
+  product_of_first_three(counts, least_common_first)
 }
 
 /// Returns `#(id, occurrences)` pairs for every ID in the input.
 pub fn id_counts(input: String) -> List(#(Int, Int)) {
   input
+  |> parse_ids
+  |> count_ids
+  |> dict.to_list
+}
+
+fn parse_ids(input: String) -> List(Int) {
+  input
   |> string.split("\n")
   |> list.filter_map(fn(line) { int.parse(string.trim(line)) })
-  |> list.fold(dict.new(), fn(counts, id) {
-    dict.upsert(counts, id, fn(n) {
-      case n {
-        Some(n) -> n + 1
-        None -> 1
-      }
-    })
-  })
-  |> dict.to_list
+}
+
+fn count_ids(ids: List(Int)) -> Dict(Int, Int) {
+  list.fold(ids, dict.new(), add_one)
+}
+
+fn add_one(counts: Dict(Int, Int), id: Int) -> Dict(Int, Int) {
+  let seen_before = dict.get(counts, id) |> result.unwrap(0)
+  dict.insert(counts, id, seen_before + 1)
+}
+
+fn most_common_first(a: #(Int, Int), b: #(Int, Int)) -> order.Order {
+  int.compare(b.1, a.1)
+}
+
+fn least_common_first(a: #(Int, Int), b: #(Int, Int)) -> order.Order {
+  int.compare(a.1, b.1)
 }
 
 fn product_of_first_three(
   counts: List(#(Int, Int)),
   by: fn(#(Int, Int), #(Int, Int)) -> order.Order,
 ) -> Int {
-  counts
-  |> list.sort(by)
-  |> list.take(3)
-  |> list.fold(1, fn(product, entry) { product * entry.0 })
+  let first_three = counts |> list.sort(by) |> list.take(3)
+  list.fold(first_three, 1, multiply_by_id)
+}
+
+fn multiply_by_id(product: Int, entry: #(Int, Int)) -> Int {
+  product * entry.0
 }

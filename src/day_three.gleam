@@ -1,12 +1,12 @@
 import advent.{Day}
+import gleam/int
 import gleam/list
 import gleam/option.{None}
 import gleam/set.{type Set}
 import gleam/string
 
 // Advent of Code 2026 - Day 3: Foggy Forest
-// Part 1: count the squares whose four corners are all trees, where the
-// squares are aligned with the grid.
+// Part 1: count the squares with a tree on each corner, aligned with the grid.
 // Part 2: same, but the squares may be rotated to any angle.
 
 pub const day =
@@ -21,67 +21,81 @@ pub const day =
     wrong_answers_b: [],
   )
 
+type Position =
+  #(Int, Int)
+
 /// The set of `#(row, column)` positions that hold a tree.
-pub fn parse_trees(input: String) -> Set(#(Int, Int)) {
+pub fn parse_trees(input: String) -> Set(Position) {
   input
   |> string.trim
   |> string.split("\n")
-  |> list.index_map(fn(line, row) {
-    line
-    |> string.to_graphemes
-    |> list.index_map(fn(cell, col) { #(cell, col) })
-    |> list.filter_map(fn(cell) {
-      case cell {
-        #("#", col) -> Ok(#(row, col))
-        _ -> Error(Nil)
-      }
-    })
-  })
+  |> list.index_map(trees_in_line)
   |> list.flatten
   |> set.from_list
 }
 
-/// Number of grid-aligned squares with a tree on each of their corners.
-/// Every square is counted once, from its top-left corner and side length.
-pub fn count_squares(trees: Set(#(Int, Int))) -> Int {
-  let all = set.to_list(trees)
-  list.fold(all, 0, fn(total, tree) {
-    let #(row, col) = tree
-    // A square needs a tree to the right and below; only try side lengths
-    // that line up with a tree on the same row.
-    let from_here =
-      all
-      |> list.count(fn(other) {
-        let #(r, c) = other
-        r == row
-        && c > col
-        && {
-          let side = c - col
-          set.contains(trees, #(row + side, col))
-          && set.contains(trees, #(row + side, c))
-        }
-      })
-    total + from_here
-  })
+fn trees_in_line(line: String, row: Int) -> List(Position) {
+  line
+  |> string.to_graphemes
+  |> list.index_map(fn(cell, col) { #(cell, col) })
+  |> list.filter_map(fn(cell) { tree_position(cell, row) })
 }
 
-/// Number of squares at any rotation with a tree on each corner.
-/// Walk the edges of a square in one direction: exactly one of its four edge
-/// vectors points into the quadrant `column > 0, row >= 0`. So every square is
-/// counted once, from the tree that starts that edge.
-pub fn count_rotated_squares(trees: Set(#(Int, Int))) -> Int {
+fn tree_position(cell: #(String, Int), row: Int) -> Result(Position, Nil) {
+  case cell {
+    #("#", col) -> Ok(#(row, col))
+    _ -> Error(Nil)
+  }
+}
+
+/// Number of grid-aligned squares, counted from their top-left corner.
+pub fn count_squares(trees: Set(Position)) -> Int {
+  count_from_every_tree(trees, has_square)
+}
+
+/// Number of squares at any rotation. To count each square once, we only
+/// follow the edge that points right and down.
+pub fn count_rotated_squares(trees: Set(Position)) -> Int {
+  count_from_every_tree(trees, has_rotated_square)
+}
+
+/// For every tree, count the other trees that make a square with it.
+fn count_from_every_tree(
+  trees: Set(Position),
+  makes_square: fn(Set(Position), Position, Position) -> Bool,
+) -> Int {
   let all = set.to_list(trees)
-  list.fold(all, 0, fn(total, tree) {
-    let #(row, col) = tree
-    list.count(all, fn(other) {
-      let dr = other.0 - row
-      let dc = other.1 - col
-      // Edge vector (dr, dc) rotated a quarter turn is (-dc, dr).
-      dc > 0
-      && dr >= 0
-      && set.contains(trees, #(row - dc, col + dr))
-      && set.contains(trees, #(other.0 - dc, other.1 + dr))
-    })
-    + total
+  all
+  |> list.map(fn(tree) {
+    list.count(all, fn(other) { makes_square(trees, tree, other) })
   })
+  |> int.sum
+}
+
+/// `first` is the top-left corner and `second` the top-right corner.
+fn has_square(trees: Set(Position), first: Position, second: Position) -> Bool {
+  let #(row, col) = first
+  let #(second_row, second_col) = second
+  let side = second_col - col
+  second_row == row
+  && side > 0
+  && set.contains(trees, #(row + side, col))
+  && set.contains(trees, #(row + side, second_col))
+}
+
+/// `first` and `second` are the two ends of one edge of the square.
+fn has_rotated_square(
+  trees: Set(Position),
+  first: Position,
+  second: Position,
+) -> Bool {
+  let #(row, col) = first
+  let #(second_row, second_col) = second
+  let dr = second_row - row
+  let dc = second_col - col
+  // a quarter turn of (dr, dc) is (-dc, dr)
+  dc > 0
+  && dr >= 0
+  && set.contains(trees, #(row - dc, col + dr))
+  && set.contains(trees, #(second_row - dc, second_col + dr))
 }
